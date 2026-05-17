@@ -1,0 +1,8 @@
+--
+-- Cybran laser 'bolt'
+--
+local UEFACUAntiMatterProjectile02 = import('/mods/BlackOpsFAF-ACUs-Enhanced/lua/ACUsProjectiles.lua').UEFACUAntiMatterProjectile02
+UEFACUAntiMatter02 = Class(UEFACUAntiMatterProjectile02) {}
+TypeClass = UEFACUAntiMatter02
+
+

@@ -1,0 +1,167 @@
+v3 (13.Mai.2026)
+EAL0001 (Aeon ACU) — QuantumInstability (Maelstrom T4) regen buff fix:
+- Added missing Regen entry to the AeonMaelstromHealth3 BuffBlueprint Affects table.
+  The T4 enhancement's BP declared NewRegenRate = 50, but the script's buff only
+  applied MaxHealth. NewRegenRate was therefore dead data and never reached the unit.
+  Pattern was inconsistent with DistortionAmplifier (T3), which correctly reads
+  bp.NewRegenRate. With the fix, full Maelstrom chain now adds +100 regen (T3 + T4).
+
+*************************************************************************************************************************************
+v2 (12.Mai.2026)
+ACU collision/push behavior ACTUALLY restored to vanilla (real fix).
+
+All 4 ACUs (EAL0001, EEL0001, ERL0001, ESL0001):
+- Added top-level AverageDensity field with vanilla values:
+    EEL0001 (UEF)       = 12000
+    EAL0001 (Aeon)      = 11000
+    ERL0001 (Cybran)    = 10000
+    ESL0001 (Seraphim)  = 11500
+  Root cause confirmed by reading the FAF engine schema
+  (engine/Core/Blueprints/EntityBlueprint.lua, lines 6-7):
+    "unit average density in tons / m^3 (default is 0.49). Affects the behavior
+     of units when they bump into each other. Units with more weight push units
+     with less weight."
+  The mod's blueprints had no AverageDensity field, so the engine used the default
+  0.49 t/m^3. A vanilla T1 Engineer (UEL0105) has AverageDensity = 150, making it
+  ~306x "heavier" than the modded ACU, so the Engineer would push the ACU around.
+  With proper vanilla densities (10000-12000), the ACU is ~67-80x heavier than a
+  T1 unit and shoves them aside as expected.
+
+Correction to v3 notes:
+- Removing General.UnitWeight = 1 was NOT the real fix. The engine schema
+  (UnitBlueprint.lua line 1006) explicitly marks UnitWeight as "unused".
+  The first "works!" test had the mod accidentally disabled — vanilla behaviour
+  was being observed. UnitWeight removal is still kept (clean diff vs vanilla,
+  no negative effect).
+- Removing TechLevel and adding AMPHIBIOUS are also kept for vanilla-parity but
+  did not affect collision either.
+
+*************************************************************************************************************************************
+v2 (12.Mai.2026)
+Mod renamed: BlackOpsFAF-ACUs-Bugfix -> BlackOpsFAF-ACUs-Enhanced.
+- Folder, mod_info.name, and all internal blueprint/script path references updated.
+- UID changed from ...bugfix000003 to ...enhanced0001 to signal identity change.
+  (Players will need to re-enable the mod after the rename; old saves referencing
+  the old UID won't auto-recognise it.)
+- No gameplay changes in this version; purely a rename.
+
+*************************************************************************************************************************************
+v2 (12.Mai.2026)
+Attempted ACU collision/push behavior fix (later superseded).
+
+All 4 ACUs (EAL0001, EEL0001, ERL0001, ESL0001):
+- Removed General.UnitWeight = 1 — initially believed to be the push-bug cause.
+  Later proven incorrect: the FAF engine schema marks UnitWeight as "unused" and
+  the first positive test was actually performed with the mod disabled. Kept for
+  vanilla-parity.
+- Added 'AMPHIBIOUS' to Categories — was present in vanilla blueprints, mod had
+  removed it. Cosmetic / pathfinding-on-water only; no effect on push.
+- Removed General.TechLevel = 'RULEUTL_Experimental' — vanilla ACUs don't have
+  this field. Affects build-menu sort/AI valuation only; no effect on push.
+
+EEL0001 (UEF ACU) only:
+- General.Category corrected from 'Experimental' to 'Command' — was a copy-paste
+  inconsistency; all other ACUs in this mod already used 'Command'. Purely
+  cosmetic (UI tooltip).
+
+*************************************************************************************************************************************
+v2 (10.Mai.2026)
+FAF compatibility fixes and balance changes ported from BlackOpsFAF-DoomsBalanceAndPatch (v5) by Doompants.
+
+EAL0001 (Aeon ACU):
+- ChronoDampener MaxRadius fixed (was 1, now 22/30 per tier) — EMP was applying map-wide
+- DamageRadius set to 1 to prevent engine crash
+- Hitbox fixed: SelectionSizeX corrected (was duplicate of Z), SizeX 0.18->0.9
+- Maelstrom DamageType 'Overcharge'->'Spell' — FAF hardcodes Overcharge hits to 400 damage, killing ACUs in ~4s at RoF=10
+- Maelstrom base Damage 7->2 (T1=20 DPS at RoF=10); T2 17->8; T3 32->20
+- Phason Beam range: T1 35->30, T3 40->45
+- Phason Beam damage rebalanced via Blueprints.lua hook: T1=20, T2=80, T3=230
+- Teleport: TeleportBurstEnergyCost 7000->100000, TeleportTimeMod 0.0001->0.0009 (~13s channel time)
+- New: hook/lua/armordefinition.lua — 'Spell' damage type multipliers (Structure/ExperimentalStructure 0.5x, Commander 1.0x)
+- New: hook/lua/system/Blueprints.lua — runtime blueprint patches for Phason Beam and Maelstrom
+- New: projectiles/OmenCharge01, OmniCharge01, OmegaCharge01 — tier-specific Overcharge visuals per upgrade level
+
+ERL0001 (Cybran ACU):
+- Mazer transport bug fixed: turret bones reassigned to correct hardpoints — weapon failed to fire or aimed wrong after riding a transport
+- Mazer damage via Blueprints.lua hook: T1=20, T2=80, T3=325
+- Teleport: TeleportBurstEnergyCost 7000->100000, TeleportTimeMod 0.0001->0.0009
+
+EEL0001 (UEF ACU):
+- GatlingDamageMod rebalanced: AutomaticBarrelStabalizers 175->180, EnhancedPowerSubsystems 550->650
+- Teleport: TeleportBurstEnergyCost 7000->100000, TeleportTimeMod 0.0001->0.0009
+
+ESL0001 (Seraphim ACU):
+- TML CreateProjectileAtMuzzle missing return fixed — ammo count never decremented (infinite missiles bug)
+- Overcharge system replaced with per-unit values (self.OCEnergyMult/OCMaxDamage) — shared blueprint table caused all ACUs to share the last applied upgrade state
+- OC upgrade curve: T1 max=19000, T2 max=24000, T3 max=30000
+- OverchargeDamageMod values adjusted: TacticalMisslePack 6000->5000, OverchargeAmplifier 8000->6000
+- Speed buffs added: ImprovedCombatSystems x1.33, OverchargeAmplifier x1.66
+- Teleport: TeleportBurstEnergyCost 7000->100000, TeleportTimeMod 0.0001->0.0009
+
+*************************************************************************************************************************************
+v1 (09.Mai.2025)
+
+- fixed build restrictions for all 4 ACUs (UEF, Cybran, Aeon, Seraphim)
+  T3 units were incorrectly becoming buildable after applying a T2 engineering upgrade
+  because RemoveBuildRestriction() removed the entire combined tier restriction instead of only T2.
+  Fix: split OnCreate restriction into separate per-tier calls so each RemoveBuildRestriction() matches exactly.
+- removed all calls to updateBuildRestrictions() which no longer exists in current FAF
+  (was causing silent Lua errors that prevented buff and production bonus application on enhancement)
+- removed broken hook/lua/defaultunits.lua which referenced removed categories (RESEARCH, SUPPORTFACTORY)
+- added M28AI compatibility: hook/mods/M28AI/lua/AI/M28ACU.lua
+  M28AI tried to apply AdvancedEngineering directly, but in the BlackOps blueprint it has
+  Prerequisite = 'ImprovedEngineering'. The game engine silently rejected the order so the ACU
+  never got any upgrades. The hook wraps GetUpgradePathForACU and sets the correct upgrade path
+  for BlackOps ACUs, covering all three enhancement slots per faction:
+    LCH (all factions): ImprovedEngineering -> AdvancedEngineering -> ExperimentalEngineering
+    UEF   Back: ShieldBattery -> ImprovedShieldBattery -> AdvancedShieldBattery -> ExpandedShieldBubble
+    UEF   RCH:  TorpedoLauncher -> ImprovedReloader -> AdvancedWarheads
+    Cybran Back: ArmorPlating -> StructuralIntegrityFields -> CompositeMaterials
+    Cybran RCH:  TorpedoLauncher -> ImprovedReloader -> AdvancedWarheads
+    Aeon  Back: ShieldBattery -> ImprovedShieldBattery -> AdvancedShieldBattery
+    Aeon  RCH:  TorpedoLauncher -> ImprovedTorpLoader -> AdvancedWarheads
+    Seraphim Back: LambdaFieldEmitters -> EnhancedLambdaEmitters -> ControlledQuantumRuptures
+    Seraphim RCH:  TorpedoLauncher -> ImprovedReloader -> AdvancedWarheads
+  Faction is detected from blueprint categories. Each upgrade is checked for existence in the
+  blueprint before being added (prevents M28AI from clearing the entire upgrade list).
+  Note: only active when both BlackOpsFAF-ACUs-Enhanced AND M28AI are enabled simultaneously.
+- balance adjustments to all 4 ACUs (engineering suite):
+  EAL0001 (Aeon ACU):
+    ImprovedEngineering:     ProductionPerSecondEnergy 365->1000, Mass 5->10
+    AdvancedEngineering:     ProductionPerSecondEnergy 1500->3000, Mass 9->20
+    ExperimentalEngineering: BuildTime 24300->18300, NewBuildRate 30->120,
+                             ProductionPerSecondEnergy 4500->9000, Mass 18->30
+  EEL0001 (UEF ACU):
+    ImprovedEngineering:     NewHealth 2000->3000, ProductionPerSecondEnergy 230->1000, Mass 3->10
+    AdvancedEngineering:     NewHealth 6000->8000, ProductionPerSecondEnergy 980->3000, Mass 6->20
+    ExperimentalEngineering: BuildTime 24300->18300, NewBuildRate 30->120,
+                             ProductionPerSecondEnergy 2980->9000, Mass 12->30,
+                             NewRegenRate 140->100
+    AdvancedPersonalShield:  ShieldMaxHealth 40000->60000, ShieldRegenRate 400->600
+  ERL0001 (Cybran ACU):
+    ImprovedEngineering:     NewHealth 2000->1000, ProductionPerSecondEnergy 230->1000, Mass 3->10
+    AdvancedEngineering:     NewHealth 5000->4000, ProductionPerSecondEnergy 980->3000, Mass 6->20
+    ExperimentalEngineering: BuildTime 24300->18300, NewBuildRate 30->120,
+                             ProductionPerSecondEnergy 2980->9000, Mass 12->30,
+                             NewRegenRate 150->190
+  ESL0001 (Seraphim ACU):
+    ImprovedEngineering:     ProductionPerSecondEnergy 365->1000, Mass 5->10
+    AdvancedEngineering:     ProductionPerSecondEnergy 1500->3000, Mass 9->20
+    ExperimentalEngineering: BuildTime 24300->18300, NewBuildRate 30->120,
+                             ProductionPerSecondEnergy 4500->9000, Mass 18->30
+
+*************************************************************************************************************************************
+v20 (02.Nov.2024)
+
+- fixed AIEconomicBuilders.lua (removed dependency for sorian buildconditions)
+- fixed SorianEconomicBuilders.lua (removed dependency for sorian buildconditions)
+- fixed VisionRadius, OmniRadius, WaterVisionRadius
+- fixed cloak
+
+*************************************************************************************************************************************
+v19 (21.Aug.2022)
+
+- Unit eal0001 (Aeon Armored Command Unit) Changed sizeX to 0.18
+- fixed missing unit.FactionCategory
+
+*************************************************************************************************************************************
